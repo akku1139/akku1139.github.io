@@ -16,27 +16,34 @@ id | `1171778102741970964`
 language | Japanese, Python, English, TypeScript
 invite | https://discord.gg/dyXV2zH4j5
 
-## Mutual Links
+## Webring
 
 | Site | Owner | Date |
 | ---- | ----- | ---- |
 | [nakasyou's profile](https://nakasyou.github.io/) | nakasyou | 2024-06-30 |
-| [![banner](https://cdn.edamamex.dev/banner.png) Amex Net](https://www.ame-x.net/) | amex | 2024-07-24 |
-| [![banner](https://nishi.boats/banner.gif) nishi.boats](https://nishi.boats/) | nishi | 2024-08-24 |
+| [nishi.boats](https://nishi.boats/) | nishi | 2024-08-24 (TODO: add banner) |
 | [KitsuneProgrammer / 開発者の狐。](https://kitsuneprogram.github.io/) | KitsuneProgrammer / かたつむり.cs | 2024-11-18 |
 | [ujex256's site(仮)](https://ujr256.com/) | ujex256 | 2024-12-07 |
-| [![banner](https://cdn.sakana11.org/banner.jpg) TechFish_Lab](https://sakana11.org/) | TechFish | 2024-12-12 |
 | [![banner](https://info.takos.jp/banner.png) たこのほーむぺーじ](https://info.takos.jp/) | たこ | 2024-12-12 |
-| [みりーのねこ通信](https://miry.jp/) | Miry | 2024-12-15 |
-| [![banner](https://t3tra.dev/images/banner_dark.png) t3tra's website](https://t3tra.dev/) | t3tra | 2025-04-26 |
+| [t3tra's website](https://t3tra.dev/) | t3tra | 2025-04-26 |
 | [![banner](https://main.skikozou.me/banner.png) sizu](https://main.skikozou.me/) | skikozou | 2025-04-27 |
 | [![banner](https://371tti.net/banner.png) 371tti.net](https://371tti.net/) | 371tti | 2025-04-27 |
 | [![banner](https://ynai20.vercel.app/banner.png) Yunai's website](https://ynai20.vercel.app/) | yunai | 2025-06-22 |
-| [![banner](https://imme.kotoca.net/banner.png) imme.kotoca.net](https://imme.kotoca.net/) | Povo(いんめ) | 2025-08-13 |
-| [![banner](https://cdn.sakana11.org/banner.jpg) techfish](https://techfish.dev/) | techfish | 2025-09-08 |
+| [imme.kotoca.net](https://imme.kotoca.net/) | Povo(いんめ) | 2025-08-13 |
+| [techfish](https://techfish.dev/) | techfish | 2025-09-08 |
 | [![banner](https://m4gu.dev/magu.png) m4gu](https://m4gu.dev/) | まぐろ | 2026-03-17 |
 | [Jüw's Page](https://drsb.f5.si/) | ゆー | 2026-04-24 |
 | [Who is nennneko5787](https://nennneko5787.net/) | ねんねこ | 2026-07-16 |
+
+[←](https://musubink.fyi/akku/previous)[Musubink](https://musubink.fyi/akku/random)[→](https://musubink.fyi/akku/next) ([home page](https://musubink.fyi/))
+
+broken links:
+
+```md
+| [![banner](https://cdn.edamamex.dev/banner.png) Amex Net](https://www.ame-x.net/) | amex | 2024-07-24 |
+| [![banner](https://cdn.sakana11.org/banner.jpg) TechFish_Lab](https://sakana11.org/) | TechFish | 2024-12-12 |
+| [みりーのねこ通信](https://miry.jp/) | Miry | 2024-12-15 |
+```
 
 ### Banners
 
@@ -63,10 +70,6 @@ Vex Standard
 ![320x100](/banners/320x100.png)
 
 `https://akku1139.github.io/banners/320x100.png`
-
-## WebRing
-
-[←](https://musubink.fyi/akku/previous)[Musubink](https://musubink.fyi/akku/random)[→](https://musubink.fyi/akku/next) ([home page](https://musubink.fyi/))
 
 ## Free Speech Flag
 
