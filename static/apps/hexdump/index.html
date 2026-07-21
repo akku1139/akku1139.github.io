@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hexdump -C Web Viewer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts (JetBrains Mono for precise monospace display) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        hex: {
+                            bg: '#0f172a',
+                            panel: '#1e293b',
+                            border: '#334155',
+                            offset: '#64748b',
+                            byte: '#e2e8f0',
+                            zero: '#475569',
+                            ascii: '#38bdf8',
+                            highlight: '#2563eb',
+                            selected: '#3b82f6'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbars and virtual list positioning */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .hex-row {
+            height: 24px;
+            line-height: 24px;
+        }
+        /* Selection highlight styling */
+        .byte-cell {
+            user-select: none;
+            transition: background-color 0.1s ease;
+        }
+        .byte-cell.selected {
+            background-color: #2563eb;
+            color: #ffffff;
+            border-radius: 2px;
+        }
+        .byte-cell.zero-byte {
+            color: #64748b;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- Header / Navbar -->
+    <header class="bg-slate-900 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 text-white p-2 rounded-lg shadow-lg shadow-blue-500/20">
+                <i class="fa-solid fa-[#] fa-terminal text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold tracking-wide text-slate-100 flex items-center gap-2">
+                    Hexdump <span class="text-xs bg-slate-800 text-blue-400 px-2 py-0.5 rounded border border-slate-700 font-mono">-C</span> Mode
+                </h1>
+                <p class="text-xs text-slate-400">High-Performance Large File Binary Viewer</p>
+            </div>
+        </div>
+
+        <!-- Controls / Quick Actions -->
+        <div class="flex items-center gap-2">
+            <!-- File Select Button -->
+            <label class="cursor-pointer bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition-colors flex items-center gap-2 shadow-md shadow-blue-600/20 active:scale-95">
+                <i class="fa-solid fa-folder-open"></i>
+                <span>ファイルを開く</span>
+                <input type="file" id="fileInput" class="hidden">
+            </label>
+
+            <!-- Jump to Address -->
+            <div class="relative flex items-center">
+                <input type="text" id="jumpAddress" placeholder="アドレスジャンプ (例: 0x1F0, 500)" 
+                    class="bg-slate-800 border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 w-48 focus:outline-none focus:border-blue-500 font-mono disabled:opacity-50" disabled>
+                <button id="jumpBtn" class="absolute right-1 px-2 py-1 bg-slate-700 hover:bg-slate-600 text-slate-200 rounded text-xs transition-colors disabled:opacity-50" disabled>
+                    Go
+                </button>
+            </div>
+
+            <!-- Copy Options Menu -->
+            <div class="relative">
+                <button id="copyMenuBtn" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium px-3 py-2 rounded-lg border border-slate-700 transition-colors flex items-center gap-2 disabled:opacity-50" disabled>
+                    <i class="fa-regular fa-copy"></i>
+                    <span>コピー</span>
+                    <i class="fa-solid fa-chevron-down text-[10px]"></i>
+                </button>
+                <!-- Dropdown -->
+                <div id="copyDropdown" class="hidden absolute right-0 mt-1 w-56 bg-slate-800 border border-slate-700 rounded-lg shadow-xl py-1 z-50">
+                    <button id="copyVisibleBtn" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 flex items-center gap-2">
+                        <i class="fa-solid fa-eye w-4 text-slate-400"></i>
+                        <span>表示領域を `hexdump -C` コピー</span>
+                    </button>
+                    <button id="copySelectionBtn" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 flex items-center gap-2">
+                        <i class="fa-solid fa-i-cursor w-4 text-slate-400"></i>
+                        <span>選択範囲を `hexdump -C` コピー</span>
+                    </button>
+                    <button id="copyRawHexBtn" class="w-full text-left px-3 py-2 text-xs text-slate-200 hover:bg-slate-700 flex items-center gap-2">
+                        <i class="fa-solid fa-code w-4 text-slate-400"></i>
+                        <span>選択範囲の Raw Hex (スペース区切り)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Metadata & Info Bar -->
+    <div id="metaBar" class="bg-slate-900/60 border-b border-slate-800 px-4 py-1.5 flex items-center justify-between text-xs text-slate-400 font-mono shrink-0">
+        <div class="flex items-center gap-4 overflow-hidden">
+            <span class="truncate max-w-xs" id="fileNameDisplay"><i class="fa-regular fa-file mr-1"></i>ファイル未選択</span>
+            <span id="fileSizeDisplay">サイズ: -</span>
+            <span id="totalRowsDisplay">総行数: -</span>
+        </div>
+        <div class="flex items-center gap-4">
+            <span id="selectedRangeDisplay">選択範囲: なし</span>
+            <span id="cursorPosDisplay">オフセット: -</span>
+        </div>
+    </div>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 flex overflow-hidden relative">
+
+        <!-- Drag & Drop Overlay / Initial Drop Area -->
+        <div id="dropZone" class="absolute inset-0 bg-slate-950/90 border-2 border-dashed border-slate-700 rounded-xl m-4 flex flex-col items-center justify-center z-20 transition-all cursor-pointer hover:border-blue-500 hover:bg-slate-900/90">
+            <div class="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center mb-4 text-blue-400 text-2xl shadow-inner border border-slate-700">
+                <i class="fa-solid fa-file-arrow-up"></i>
+            </div>
+            <h2 class="text-lg font-semibold text-slate-200 mb-1">ファイルをドラッグ＆ドロップ</h2>
+            <p class="text-xs text-slate-400 mb-4 text-center max-w-sm">またはクリックしてファイルを選択してください。<br>50MB以上の大きなファイルでも高速処理します。</p>
+            <span class="text-[11px] bg-slate-800 text-slate-400 px-3 py-1 rounded-full border border-slate-700 font-mono">標準 hexdump -C フォーマット互換</span>
+        </div>
+
+        <!-- Hex Viewer Virtual Scroll Container -->
+        <div id="hexContainer" class="flex-1 overflow-auto font-mono text-xs relative select-text bg-slate-950">
+            <!-- Header for Table Columns -->
+            <div class="sticky top-0 bg-slate-900/95 backdrop-blur border-b border-slate-800 text-slate-400 py-1.5 px-4 flex items-center font-bold z-10 select-none shadow-sm">
+                <div class="w-24 shrink-0 text-slate-500">Offset</div>
+                <div class="flex-1 flex gap-2 pl-4">
+                    <div class="grid grid-cols-8 gap-1 text-center w-52">
+                        <span>00</span><span>01</span><span>02</span><span>03</span><span>04</span><span>05</span><span>06</span><span>07</span>
+                    </div>
+                    <div class="grid grid-cols-8 gap-1 text-center w-52">
+                        <span>08</span><span>09</span><span>0A</span><span>0B</span><span>0C</span><span>0D</span><span>0E</span><span>0F</span>
+                    </div>
+                </div>
+                <div class="w-48 text-center shrink-0 border-l border-slate-800 pl-2">ASCII Text</div>
+            </div>
+
+            <!-- Virtual Scroll Height Spacer -->
+            <div id="virtualSpacer" class="relative w-full">
+                <!-- Visible Items Inner Layer -->
+                <div id="visibleContent" class="absolute top-0 left-0 right-0 px-4 py-1">
+                    <!-- Rows will be injected here dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side Panel: Byte Inspector -->
+        <aside id="inspectorPanel" class="w-72 bg-slate-900 border-l border-slate-800 flex flex-col shrink-0">
+            <div class="p-3 border-b border-slate-800 flex items-center justify-between">
+                <h3 class="text-xs font-bold text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                    <i class="fa-solid fa-magnifying-glass-chart text-blue-400"></i>
+                    <span>Data Inspector</span>
+                </h3>
+                <span id="inspectorOffset" class="text-[11px] font-mono bg-slate-800 text-blue-400 px-2 py-0.5 rounded border border-slate-700">Offset: -</span>
+            </div>
+
+            <div class="p-3 space-y-3 overflow-y-auto flex-1 font-mono text-xs">
+                <div>
+                    <label class="text-[10px] text-slate-500 uppercase block mb-1">8-Bit Integer</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                            <span class="text-[10px] text-slate-500 block">Uint8</span>
+                            <span id="inspectUint8" class="text-slate-200 font-semibold">-</span>
+                        </div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                            <span class="text-[10px] text-slate-500 block">Int8</span>
+                            <span id="inspectInt8" class="text-slate-200 font-semibold">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] text-slate-500 uppercase block mb-1">16-Bit Integer (Little Endian)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                            <span class="text-[10px] text-slate-500 block">Uint16</span>
+                            <span id="inspectUint16" class="text-slate-200 font-semibold">-</span>
+                        </div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                            <span class="text-[10px] text-slate-500 block">Int16</span>
+                            <span id="inspectInt16" class="text-slate-200 font-semibold">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] text-slate-500 uppercase block mb-1">32-Bit Integer (Little Endian)</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                            <span class="text-[10px] text-slate-500 block">Uint32</span>
+                            <span id="inspectUint32" class="text-slate-200 font-semibold">-</span>
+                        </div>
+                        <div class="bg-slate-950 p-2 rounded border border-slate-800">
+                            <span class="text-[10px] text-slate-500 block">Int32</span>
+                            <span id="inspectInt32" class="text-slate-200 font-semibold">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] text-slate-500 uppercase block mb-1">Binary Representation</label>
+                    <div class="bg-slate-950 p-2 rounded border border-slate-800 text-slate-300 break-all text-[11px]" id="inspectBinary">
+                        -
+                    </div>
+                </div>
+
+                <div>
+                    <label class="text-[10px] text-slate-500 uppercase block mb-1">Text Interpretation</label>
+                    <div class="bg-slate-950 p-2 rounded border border-slate-800 space-y-1">
+                        <div class="flex justify-between">
+                            <span class="text-[10px] text-slate-500">ASCII:</span>
+                            <span id="inspectAscii" class="text-slate-200 font-bold">-</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Notification Toast / Toast Message Box -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-blue-600 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-medium flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+        <i class="fa-solid fa-circle-check"></i>
+        <span id="toastMessage">コピーしました</span>
+    </div>
+
+    <script>
+        /**
+         * Hexdump Web Viewer Engine
+         * Optimized for handling large files (50MB+) using File API slice() and Virtual Windowing
+         */
+        
+        // Constants
+        const BYTES_PER_ROW = 16;
+        const ROW_HEIGHT = 24; // Height of each row in pixels
+        const BUFFER_ROWS = 10; // Extra buffer rows for smooth scrolling
+
+        // Application State
+        let currentFile = null;
+        let totalRows = 0;
+        let selectedByteOffset = null;
+        let selectionStart = null;
+        let selectionEnd = null;
+
+        // DOM Elements
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const hexContainer = document.getElementById('hexContainer');
+        const virtualSpacer = document.getElementById('virtualSpacer');
+        const visibleContent = document.getElementById('visibleContent');
+
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const fileSizeDisplay = document.getElementById('fileSizeDisplay');
+        const totalRowsDisplay = document.getElementById('totalRowsDisplay');
+        const cursorPosDisplay = document.getElementById('cursorPosDisplay');
+        const selectedRangeDisplay = document.getElementById('selectedRangeDisplay');
+
+        const jumpAddressInput = document.getElementById('jumpAddress');
+        const jumpBtn = document.getElementById('jumpBtn');
+        const copyMenuBtn = document.getElementById('copyMenuBtn');
+        const copyDropdown = document.getElementById('copyDropdown');
+        const copyVisibleBtn = document.getElementById('copyVisibleBtn');
+        const copySelectionBtn = document.getElementById('copySelectionBtn');
+        const copyRawHexBtn = document.getElementById('copyRawHexBtn');
+
+        // Inspector Elements
+        const inspectorOffset = document.getElementById('inspectorOffset');
+        const inspectUint8 = document.getElementById('inspectUint8');
+        const inspectInt8 = document.getElementById('inspectInt8');
+        const inspectUint16 = document.getElementById('inspectUint16');
+        const inspectInt16 = document.getElementById('inspectInt16');
+        const inspectUint32 = document.getElementById('inspectUint32');
+        const inspectInt32 = document.getElementById('inspectInt32');
+        const inspectBinary = document.getElementById('inspectBinary');
+        const inspectAscii = document.getElementById('inspectAscii');
+
+        // Toast Container
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toastMessage');
+
+        // Helper: Format bytes to human readable size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        // Helper: Show notification toast
+        function showToast(message) {
+            toastMessage.textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 2500);
+        }
+
+        // File selection event handlers
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                loadFile(e.target.files[0]);
+            }
+        });
+
+        dropZone.addEventListener('click', () => fileInput.click());
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('border-blue-500', 'bg-slate-900/90');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('border-blue-500', 'bg-slate-900/90');
+            }, false);
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            const files = dt.files;
+            if (files.length > 0) {
+                loadFile(files[0]);
+            }
+        });
+
+        function loadFile(file) {
+            currentFile = file;
+            totalRows = Math.ceil(file.size / BYTES_PER_ROW);
+
+            // Update UI elements
+            fileNameDisplay.innerHTML = `<i class="fa-regular fa-file mr-1"></i>${file.name}`;
+            fileSizeDisplay.textContent = `サイズ: ${formatFileSize(file.size)}`;
+            totalRowsDisplay.textContent = `総行数: ${totalRows.toLocaleString()} 行`;
+
+            // Adjust spacer height for virtual scrolling
+            const totalHeight = totalRows * ROW_HEIGHT;
+            virtualSpacer.style.height = `${totalHeight}px`;
+
+            // Enable control buttons
+            jumpAddressInput.disabled = false;
+            jumpBtn.disabled = false;
+            copyMenuBtn.disabled = false;
+
+            // Hide dropZone overlay
+            dropZone.classList.add('hidden');
+
+            // Reset scroll position and render
+            hexContainer.scrollTop = 0;
+            renderVirtualRows();
+        }
+
+        let isRendering = false;
+        function renderVirtualRows() {
+            if (!currentFile || isRendering) return;
+
+            const scrollTop = hexContainer.scrollTop;
+            const viewportHeight = hexContainer.clientHeight;
+
+            // Calculate start and end indices
+            let startRow = Math.floor(scrollTop / ROW_HEIGHT) - BUFFER_ROWS;
+            let endRow = Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + BUFFER_ROWS;
+
+            startRow = Math.max(0, startRow);
+            endRow = Math.min(totalRows, endRow);
+
+            if (startRow >= endRow) return;
+
+            const startByte = startRow * BYTES_PER_ROW;
+            const endByte = Math.min(currentFile.size, endRow * BYTES_PER_ROW);
+
+            // Read byte range from disk without loading full file into memory
+            const slice = currentFile.slice(startByte, endByte);
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const buffer = new Uint8Array(e.target.result);
+                buildHexRowsHTML(startRow, startByte, buffer);
+            };
+
+            reader.readAsArrayBuffer(slice);
+        }
+
+        // Throttle scrolling for high performance
+        let scrollTimeout = null;
+        hexContainer.addEventListener('scroll', () => {
+            if (scrollTimeout) cancelAnimationFrame(scrollTimeout);
+            scrollTimeout = requestAnimationFrame(() => {
+                renderVirtualRows();
+            });
+        });
+
+        function buildHexRowsHTML(startRow, startByteOffset, buffer) {
+            let html = '';
+            const rowCount = Math.ceil(buffer.length / BYTES_PER_ROW);
+
+            for (let r = 0; r < rowCount; r++) {
+                const rowStartByte = startByteOffset + (r * BYTES_PER_ROW);
+                const currentOffsetHex = rowStartByte.toString(16).padStart(8, '0');
+                const rowYPos = (startRow + r) * ROW_HEIGHT;
+
+                let firstHalfHex = '';
+                let secondHalfHex = '';
+                let asciiStr = '';
+
+                for (let i = 0; i < BYTES_PER_ROW; i++) {
+                    const byteIdx = (r * BYTES_PER_ROW) + i;
+                    if (byteIdx < buffer.length) {
+                        const byteVal = buffer[byteIdx];
+                        const globalByteOffset = rowStartByte + i;
+                        const byteHex = byteVal.toString(16).padStart(2, '0');
+                        
+                        const isZero = byteVal === 0;
+                        const isSelected = selectedByteOffset === globalByteOffset;
+                        const isRangeSelected = selectionStart !== null && selectionEnd !== null &&
+                            globalByteOffset >= Math.min(selectionStart, selectionEnd) &&
+                            globalByteOffset <= Math.max(selectionStart, selectionEnd);
+
+                        const cellClass = `byte-cell cursor-pointer px-1 text-center inline-block font-mono ${isZero ? 'text-slate-600' : 'text-slate-200'} ${isSelected || isRangeSelected ? 'bg-blue-600 text-white font-bold rounded' : 'hover:bg-slate-800'}`;
+
+                        const byteSpan = `<span class="${cellClass}" data-offset="${globalByteOffset}">${byteHex}</span>`;
+
+                        if (i < 8) {
+                            firstHalfHex += byteSpan + ' ';
+                        } else {
+                            secondHalfHex += byteSpan + ' ';
+                        }
+
+                        // ASCII Representation: Printable characters 0x20 to 0x7e, otherwise '.'
+                        if (byteVal >= 0x20 && byteVal <= 0x7e) {
+                            asciiStr += String.fromCharCode(byteVal);
+                        } else {
+                            asciiStr += '.';
+                        }
+                    } else {
+                        // Padding for incomplete final row
+                        if (i < 8) {
+                            firstHalfHex += '<span class="inline-block w-6 text-center">  </span> ';
+                        } else {
+                            secondHalfHex += '<span class="inline-block w-6 text-center">  </span> ';
+                        }
+                        asciiStr += ' ';
+                    }
+                }
+
+                // Standard hexdump -C row structure
+                html += `
+                <div class="hex-row flex items-center hover:bg-slate-900/60 transition-colors px-2 rounded" style="position: absolute; top: ${rowYPos}px; left: 0; right: 0;">
+                    <div class="w-24 shrink-0 text-slate-500 font-mono font-medium select-none">${currentOffsetHex}</div>
+                    <div class="flex-1 flex gap-2 pl-4 font-mono">
+                        <div class="w-52">${firstHalfHex}</div>
+                        <div class="w-52">${secondHalfHex}</div>
+                    </div>
+                    <div class="w-48 text-slate-400 font-mono tracking-widest shrink-0 border-l border-slate-800 pl-3 select-none flex">
+                        <span class="text-slate-600">|</span>
+                        <span class="text-blue-400 flex-1 text-center truncate">${escapeHtml(asciiStr)}</span>
+                        <span class="text-slate-600">|</span>
+                    </div>
+                </div>
+                `;
+            }
+
+            visibleContent.innerHTML = html;
+            attachByteClickEvents();
+        }
+
+        // Helper: Escape HTML special chars for ASCII column
+        function escapeHtml(str) {
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        function attachByteClickEvents() {
+            const byteCells = visibleContent.querySelectorAll('.byte-cell');
+            byteCells.forEach(cell => {
+                cell.addEventListener('click', (e) => {
+                    const offset = parseInt(cell.getAttribute('data-offset'), 10);
+                    if (isNaN(offset)) return;
+
+                    if (e.shiftKey && selectedByteOffset !== null) {
+                        selectionStart = selectedByteOffset;
+                        selectionEnd = offset;
+                        selectedRangeDisplay.textContent = `選択範囲: 0x${Math.min(selectionStart, selectionEnd).toString(16)} - 0x${Math.max(selectionStart, selectionEnd).toString(16)}`;
+                    } else {
+                        selectedByteOffset = offset;
+                        selectionStart = offset;
+                        selectionEnd = offset;
+                        selectedRangeDisplay.textContent = `選択範囲: 0x${offset.toString(16)}`;
+                    }
+
+                    cursorPosDisplay.textContent = `オフセット: 0x${offset.toString(16).toUpperCase()} (${offset})`;
+                    inspectByteAtOffset(offset);
+                    renderVirtualRows();
+                });
+            });
+        }
+
+        // Inspect 1 to 4 bytes at target offset
+        function inspectByteAtOffset(offset) {
+            if (!currentFile || offset < 0 || offset >= currentFile.size) return;
+
+            const readSize = Math.min(4, currentFile.size - offset);
+            const slice = currentFile.slice(offset, offset + readSize);
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const buffer = new Uint8Array(e.target.result);
+                const view = new DataView(e.target.result);
+
+                inspectorOffset.textContent = `0x${offset.toString(16).toUpperCase()}`;
+
+                // Uint8 & Int8
+                if (buffer.length >= 1) {
+                    inspectUint8.textContent = view.getUint8(0);
+                    inspectInt8.textContent = view.getInt8(0);
+                    inspectBinary.textContent = view.getUint8(0).toString(2).padStart(8, '0');
+
+                    const asciiVal = buffer[0];
+                    if (asciiVal >= 0x20 && asciiVal <= 0x7e) {
+                        inspectAscii.textContent = `'${String.fromCharCode(asciiVal)}'`;
+                    } else {
+                        inspectAscii.textContent = `'.' (Non-printable)`;
+                    }
+                }
+
+                // Uint16 & Int16
+                if (buffer.length >= 2) {
+                    inspectUint16.textContent = view.getUint16(0, true);
+                    inspectInt16.textContent = view.getInt16(0, true);
+                } else {
+                    inspectUint16.textContent = '-';
+                    inspectInt16.textContent = '-';
+                }
+
+                // Uint32 & Int32
+                if (buffer.length >= 4) {
+                    inspectUint32.textContent = view.getUint32(0, true);
+                    inspectInt32.textContent = view.getInt32(0, true);
+                } else {
+                    inspectUint32.textContent = '-';
+                    inspectInt32.textContent = '-';
+                }
+            };
+
+            reader.readAsArrayBuffer(slice);
+        }
+
+        function jumpToAddress() {
+            let val = jumpAddressInput.value.trim();
+            if (!val || !currentFile) return;
+
+            let targetOffset = 0;
+            if (val.toLowerCase().startsWith('0x')) {
+                targetOffset = parseInt(val.substring(2), 16);
+            } else {
+                targetOffset = parseInt(val, 10);
+            }
+
+            if (isNaN(targetOffset) || targetOffset < 0 || targetOffset >= currentFile.size) {
+                showToast('無効なアドレス範囲です');
+                return;
+            }
+
+            const targetRow = Math.floor(targetOffset / BYTES_PER_ROW);
+            hexContainer.scrollTop = targetRow * ROW_HEIGHT;
+
+            selectedByteOffset = targetOffset;
+            selectionStart = targetOffset;
+            selectionEnd = targetOffset;
+            cursorPosDisplay.textContent = `オフセット: 0x${targetOffset.toString(16).toUpperCase()} (${targetOffset})`;
+
+            inspectByteAtOffset(targetOffset);
+            renderVirtualRows();
+        }
+
+        jumpBtn.addEventListener('click', jumpToAddress);
+        jumpAddressInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') jumpToAddress();
+        });
+
+        // Toggle copy menu dropdown
+        copyMenuBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            copyDropdown.classList.toggle('hidden');
+        });
+
+        document.addEventListener('click', () => {
+            copyDropdown.classList.add('hidden');
+        });
+
+        // Copy text to clipboard using execCommand fallback
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showToast('クリップボードにコピーしました');
+                } else {
+                    showToast('コピーに失敗しました');
+                }
+            } catch (err) {
+                showToast('コピーに失敗しました');
+            } finally {
+                document.body.removeChild(textarea);
+            }
+        }
+
+        // Format a byte array buffer to standard hexdump -C string
+        function formatBufferToHexdump(startOffset, buffer) {
+            let lines = [];
+            const rowCount = Math.ceil(buffer.length / BYTES_PER_ROW);
+
+            for (let r = 0; r < rowCount; r++) {
+                const currentByteOffset = startOffset + (r * BYTES_PER_ROW);
+                const offsetHex = currentByteOffset.toString(16).padStart(8, '0');
+
+                let hexPartsFirst = [];
+                let hexPartsSecond = [];
+                let asciiChars = [];
+
+                for (let i = 0; i < BYTES_PER_ROW; i++) {
+                    const byteIdx = (r * BYTES_PER_ROW) + i;
+                    if (byteIdx < buffer.length) {
+                        const val = buffer[byteIdx];
+                        const hexVal = val.toString(16).padStart(2, '0');
+
+                        if (i < 8) hexPartsFirst.push(hexVal);
+                        else hexPartsSecond.push(hexVal);
+
+                        if (val >= 0x20 && val <= 0x7e) {
+                            asciiChars.push(String.fromCharCode(val));
+                        } else {
+                            asciiChars.push('.');
+                        }
+                    } else {
+                        if (i < 8) hexPartsFirst.push('  ');
+                        else hexPartsSecond.push('  ');
+                        asciiChars.push(' ');
+                    }
+                }
+
+                // Format exactly like standard `hexdump -C`
+                // 00000000  48 65 6c 6c 6f 20 57 6f  72 6c 64 21 0a 00 00 00  |Hello World!....|
+                const firstHalfStr = hexPartsFirst.join(' ').padEnd(23, ' ');
+                const secondHalfStr = hexPartsSecond.join(' ').padEnd(23, ' ');
+                const asciiStr = asciiChars.join('');
+
+                lines.push(`${offsetHex}  ${firstHalfStr}  ${secondHalfStr}  |${asciiStr}|`);
+            }
+
+            return lines.join('\n');
+        }
+
+        // 1. Copy Currently Visible Region
+        copyVisibleBtn.addEventListener('click', () => {
+            if (!currentFile) return;
+
+            const scrollTop = hexContainer.scrollTop;
+            const viewportHeight = hexContainer.clientHeight;
+
+            let startRow = Math.floor(scrollTop / ROW_HEIGHT);
+            let endRow = Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT);
+
+            startRow = Math.max(0, startRow);
+            endRow = Math.min(totalRows, endRow);
+
+            const startByte = startRow * BYTES_PER_ROW;
+            const endByte = Math.min(currentFile.size, endRow * BYTES_PER_ROW);
+
+            const slice = currentFile.slice(startByte, endByte);
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const buffer = new Uint8Array(e.target.result);
+                const output = formatBufferToHexdump(startByte, buffer);
+                copyToClipboard(output);
+            };
+
+            reader.readAsArrayBuffer(slice);
+        });
+
+        // 2. Copy Selected Range
+        copySelectionBtn.addEventListener('click', () => {
+            if (!currentFile || selectionStart === null || selectionEnd === null) {
+                showToast('バイト範囲が選択されていません');
+                return;
+            }
+
+            const minByte = Math.min(selectionStart, selectionEnd);
+            const maxByte = Math.max(selectionStart, selectionEnd);
+
+            // Align to start of row for clean hexdump format
+            const alignedStart = Math.floor(minByte / BYTES_PER_ROW) * BYTES_PER_ROW;
+            const slice = currentFile.slice(alignedStart, maxByte + 1);
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const buffer = new Uint8Array(e.target.result);
+                const output = formatBufferToHexdump(alignedStart, buffer);
+                copyToClipboard(output);
+            };
+
+            reader.readAsArrayBuffer(slice);
+        });
+
+        // 3. Copy Raw Hex Bytes
+        copyRawHexBtn.addEventListener('click', () => {
+            if (!currentFile || selectionStart === null || selectionEnd === null) {
+                showToast('バイト範囲が選択されていません');
+                return;
+            }
+
+            const minByte = Math.min(selectionStart, selectionEnd);
+            const maxByte = Math.max(selectionStart, selectionEnd);
+
+            const slice = currentFile.slice(minByte, maxByte + 1);
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                const buffer = new Uint8Array(e.target.result);
+                const hexArray = Array.from(buffer).map(b => b.toString(16).padStart(2, '0'));
+                copyToClipboard(hexArray.join(' '));
+            };
+
+            reader.readAsArrayBuffer(slice);
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (!currentFile || selectedByteOffset === null) return;
+
+            let newOffset = selectedByteOffset;
+            let updated = false;
+
+            if (e.key === 'ArrowRight') {
+                newOffset = Math.min(currentFile.size - 1, selectedByteOffset + 1);
+                updated = true;
+            } else if (e.key === 'ArrowLeft') {
+                newOffset = Math.max(0, selectedByteOffset - 1);
+                updated = true;
+            } else if (e.key === 'ArrowDown') {
+                newOffset = Math.min(currentFile.size - 1, selectedByteOffset + BYTES_PER_ROW);
+                updated = true;
+            } else if (e.key === 'ArrowUp') {
+                newOffset = Math.max(0, selectedByteOffset - BYTES_PER_ROW);
+                updated = true;
+            }
+
+            if (updated) {
+                e.preventDefault();
+                selectedByteOffset = newOffset;
+                selectionStart = newOffset;
+                selectionEnd = newOffset;
+
+                cursorPosDisplay.textContent = `オフセット: 0x${newOffset.toString(16).toUpperCase()} (${newOffset})`;
+                inspectByteAtOffset(newOffset);
+
+                // Auto-scroll into view if moving cursor
+                const targetRow = Math.floor(newOffset / BYTES_PER_ROW);
+                const rowTop = targetRow * ROW_HEIGHT;
+                if (rowTop < hexContainer.scrollTop || rowTop > hexContainer.scrollTop + hexContainer.clientHeight - 40) {
+                    hexContainer.scrollTop = rowTop - Math.floor(hexContainer.clientHeight / 2);
+                }
+
+                renderVirtualRows();
+            }
+        });
+
+        // Initialize Window Resize Handler for smooth rendering
+        window.addEventListener('resize', () => {
+            if (currentFile) renderVirtualRows();
+        });
+    </script>
+</body>
+</html>
