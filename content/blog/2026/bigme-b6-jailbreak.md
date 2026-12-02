@@ -93,7 +93,7 @@ uv sync
 python mtk.py printgpt
 ```
 
-をで待ちつつ、別ターミナルで
+を実行して待ちつつ、別ターミナルで
 
 - 電源オフ
 - `adb reboot`
@@ -247,7 +247,7 @@ E-Inkのキャリブレーションデータなどもあるため、少なくと
 適当なディレクトリを切ってmtkclientを実行:
 
 ```bash
-❯ python ../../tmp/mtkclient/mtk.py --debugmode  rl ./partitions --skip userdata
+❯ python ../../tmp/mtkclient/mtk.py --debugmode rl ./partitions --skip userdata
 Preloader - Status: Waiting for PreLoader VCOM, please reconnect mobile/iot device to brom mode
 Port - Device detected :)
 Preloader - Detected regular mode !
@@ -468,7 +468,7 @@ E-Inkのリフレッシュをしないので `Rebooting to bootloader...` が残
 - Run locate test
 - Power off
 
-画面下にある5つのボタンは、 四角4つ: 上、歯車: 下 として使えます。
+画面下にある5つのボタンは、 四角4つのボタン: 上、歯車ボタン: 下 として使えます。
 `View recovery logs` では画面タッチ操作でもスクロールできます。
 
 ```bash
