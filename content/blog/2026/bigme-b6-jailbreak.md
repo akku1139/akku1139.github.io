@@ -669,12 +669,12 @@ MediaTekのLKはソースコードが大体落ちてるので、 `lk/app/mt_boot
 
 OKAY [  3.144s]
 Finished. Total time: 3.144s
-❯ fastboot --disable-verity --disable-verification flash vbmeta_a vbmeta_a.bin
+❯ fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta_b.bin
 Rewriting vbmeta struct at offset: 0
 Sending 'vbmeta_b' (8192 KB)                       OKAY [  0.197s]
 Writing 'vbmeta_b'                                 OKAY [  0.139s]
 Finished. Total time: 0.344s
-❯ fastboot --disable-verity --disable-verification flash vbmeta_b vbmeta_b.bin
+❯ fastboot --disable-verity --disable-verification flash vbmeta_a vbmeta_a.bin
 Rewriting vbmeta struct at offset: 0
 Sending 'vbmeta_a' (8192 KB)                       OKAY [  0.197s]
 Writing 'vbmeta_a'                                 OKAY [  0.135s]
