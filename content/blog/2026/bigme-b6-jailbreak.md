@@ -17,7 +17,7 @@ tags: ["Android", "E-Ink", "Bigme", "root化", "BLU"]
 | GPU | PowerVR GE8320 |
 | Memory | 4GB |
 | Storage (eMMC?) | 64GB |
-| Display | E-Ink, black 300ppi, color 150ppi (4096色) |
+| Display | E-Ink, black 300ppi (1448x1072), color 150ppi (4096色) |
 | Battery | 2100mAh |
 
 ソフトウェア
